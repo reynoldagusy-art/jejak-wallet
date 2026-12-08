@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jejak Wallet — lacak alamat & token</title>
+<meta name="description" content="Tempel alamat wallet atau alamat token: lihat beli/jual apa, dana pindah ke mana sampai berhenti, siapa pembeli pertama dan pemegang terbesar.">
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  :root{
+    --bg:#080b09; --panel:#0f1512; --panel2:#141c18; --line:#20302a;
+    --ink:#e8f0ea; --dim:#8ba096; --faint:#5d7268;
+    --green:#3ddc84; --red:#ff6b6b; --amber:#e0b055; --blue:#63a4ff;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  }
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+    -webkit-font-smoothing:antialiased}
+  body{padding:0 0 60px}
+  a{color:var(--blue);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:880px;margin:0 auto;padding:0 16px}
+
+  header{padding:28px 0 20px;border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .logo{width:30px;height:30px;border-radius:8px;background:var(--green);
+    display:grid;place-items:center;color:#06120b;font-weight:800;font-size:13px}
+  h1{font-size:19px;margin:0;letter-spacing:-.2px}
+  .sub{color:var(--dim);font-size:13px;margin:0;line-height:1.5}
+
+  .search{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap}
+  .search input{flex:1;min-width:220px;background:var(--panel);border:1px solid var(--line);
+    color:var(--ink);padding:13px 14px;border-radius:10px;font-family:var(--mono);
+    font-size:13px;outline:none}
+  .search input:focus{border-color:var(--green)}
+  button{background:var(--green);color:#06120b;border:0;padding:13px 20px;border-radius:10px;
+    font-weight:700;font-size:14px;cursor:pointer;font-family:var(--sans)}
+  button:hover{filter:brightness(1.08)}
+  button:disabled{opacity:.5;cursor:default}
+  button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);
+    font-weight:600;font-size:12px;padding:8px 12px;border-radius:8px}
+  button.ghost:hover{border-color:var(--green);color:var(--green);filter:none}
+
+  .chains{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .chains button{background:var(--panel);color:var(--dim);border:1px solid var(--line);
+    font-size:11.5px;font-weight:600;padding:7px 11px;border-radius:20px;font-family:var(--sans)}
+  .chains button.on{background:rgba(61,220,132,.14);color:var(--green);border-color:rgba(61,220,132,.45)}
+  .chains button:hover{border-color:var(--green);filter:none}
+
+  .hint{font-size:12px;color:var(--faint);margin-top:8px;font-family:var(--mono)}
+  .hint b{color:var(--dim);font-weight:600}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:16px;margin-top:16px}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:var(--dim);
+    margin:0 0 12px;font-weight:700}
+
+  .row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;
+    border-bottom:1px solid rgba(32,48,42,.5);font-size:13.5px}
+  .row:last-child{border-bottom:0}
+  .row .k{color:var(--dim)}
+  .row .v{text-align:right;font-family:var(--mono);font-size:12.5px;word-break:break-all}
+
+  .stat{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat div{background:var(--panel2);border-radius:10px;padding:12px}
+  .stat .n{font-size:17px;font-weight:700;font-family:var(--mono)}
+  .stat .l{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;
+    margin-top:3px}
+
+  .tx{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;
+    padding:11px 0;border-bottom:1px solid rgba(32,48,42,.5);font-size:13px}
+  .tx:last-child{border-bottom:0}
+  .badge{font-size:10px;font-weight:700;padding:3px 7px;border-radius:5px;
+    text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;margin-top:2px}
+  .badge.in{background:rgba(61,220,132,.14);color:var(--green)}
+  .badge.out{background:rgba(255,107,107,.14);color:var(--red)}
+  .badge.swap{background:rgba(99,164,255,.14);color:var(--blue)}
+  .tx .what{line-height:1.45}
+  .tx .what .amt{font-family:var(--mono);font-weight:600}
+  .tx .meta{color:var(--faint);font-size:11.5px;font-family:var(--mono);margin-top:2px;
+    word-break:break-all}
+  .tx .usd{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap;
+    text-align:right}
+
+  .mono{font-family:var(--mono);font-size:12px;word-break:break-all}
+  .dim{color:var(--dim)}
+  .faint{color:var(--faint)}
+  .pill{display:inline-block;font-size:10px;padding:2px 6px;border-radius:4px;
+    background:var(--panel2);border:1px solid var(--line);color:var(--dim);
+    font-family:var(--mono);margin-left:6px}
+
+  .note{background:rgba(224,176,85,.09);border:1px solid rgba(224,176,85,.3);
+    border-radius:10px;padding:12px 14px;font-size:12.5px;color:#e8cf9d;line-height:1.55}
+  .note b{color:var(--amber)}
+
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{text-align:left;color:var(--faint);font-weight:600;font-size:10.5px;
+    text-transform:uppercase;letter-spacing:.07em;padding:0 6px 8px}
+  td{padding:8px 6px;border-top:1px solid rgba(32,48,42,.5);font-family:var(--mono);
+    font-size:11.5px;vertical-align:top}
+  td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  td.rk{color:var(--faint);width:26px;padding-right:0}
+  td .pill{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;
+    vertical-align:middle}
+  td:nth-child(2){word-break:break-all}
+
+  .tree{font-size:12.5px}
+  .hop{padding:7px 0 7px 0;border-left:2px solid var(--line);margin-left:0;
+    padding-left:12px;margin-bottom:2px}
+  .hop.d1{border-color:var(--green)}
+  .hop.d2{border-color:var(--amber)}
+  .hop.d3{border-color:var(--red)}
+  .hop .arrow{color:var(--faint);margin:0 5px}
+  .stop{font-size:11px;color:var(--amber);margin-top:3px;font-family:var(--mono)}
+
+  .err{background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.35);
+    color:#ffb3b3;padding:12px 14px;border-radius:10px;font-size:13px;margin-top:14px;
+    line-height:1.5}
+  .load{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:13px;
+    padding:18px 0}
+  .spin{width:15px;height:15px;border:2px solid var(--line);border-top-color:var(--green);
+    border-radius:50%;animation:s .8s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .hidden{display:none}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;
+    background:var(--panel2);border:1px solid var(--line);padding:10px 16px;border-radius:9px;
+    font-size:12.5px;color:var(--ink);opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.on{opacity:1}
+  footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);
+    font-size:11.5px;color:var(--faint);line-height:1.6}
+  @media(max-width:520px){
+    .stat{grid-template-columns:1fr}
+    h1{font-size:17px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo">JW</div>
+      <div>
+        <h1>Jejak Wallet</h1>
+        <p class="sub">Tempel alamat wallet atau token. Lihat beli/jual apa, dana pindah ke mana, dan siapa pemegang pertamanya.</p>
+      </div>
+    </div>
+    <div class="search">
+      <input id="q" placeholder="0x… alamat wallet atau alamat token" spellcheck="false" autocomplete="off">
+      <button id="go">Lacak</button>
+    </div>
+    <div class="chains" id="chains"></div>
+    <div class="hint" id="hint">
+      Data dari Blockscout · jaringan <b id="netname">Ethereum</b> ·
+      <span id="usage">tempel alamat lalu tekan Enter</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="out">
+  <div class="card">
+    <h2>Yang bisa dibaca di sini</h2>
+    <div class="row"><span class="k">Alamat wallet</span><span class="v">beli apa, jual apa, transfer ke mana, dan penelusuran dana sampai berhenti</span></div>
+    <div class="row"><span class="k">Alamat token</span><span class="v">siapa pembuatnya, siapa penerima pertama, dan pemegang terbesar sekarang</span></div>
+    <div class="row"><span class="k">Jaringan</span><span class="v">Ethereum, Base, Arbitrum, Optimism, Polygon, Gnosis</span></div>
+  </div>
+  <div class="card">
+    <h2>Batas yang perlu kamu tahu</h2>
+    <div class="note">
+      Tool ini membaca <b>transfer on-chain yang publik</b>. Tiga hal yang sering disalahpahami:
+      <br>· Kalau dana masuk ke <b>exchange</b> (Binance, Coinbase, dll), penelusuran <b>berhenti di situ</b> — setelah itu pindah ke buku internal bursa yang tidak terlihat on-chain.
+      <br>· Wallet bisa dibuat baru untuk tiap transaksi. "Berhenti" di sini artinya <b>tidak ada transfer keluar yang tercatat</b>, bukan berarti uangnya tidak pindah lagi.
+      <br>· Nama/label wallet benar untuk yang diberi tag publik, tapi wallet tanpa label tetap tidak diketahui siapa pemiliknya.
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+// ─────────────────────────────────────────────── jaringan
+const CHAINS = {
+  "eth.blockscout.com":          {name:"Ethereum", sym:"ETH",   explorer:"eth.blockscout.com"},
+  "base.blockscout.com":         {name:"Base",     sym:"ETH",   explorer:"base.blockscout.com"},
+  "arbitrum.blockscout.com":     {name:"Arbitrum", sym:"ETH",   explorer:"arbitrum.blockscout.com"},
+  "optimism.blockscout.com":     {name:"Optimism", sym:"ETH",   explorer:"optimism.blockscout.com"},
+  "polygon.blockscout.com":      {name:"Polygon",  sym:"POL",   explorer:"polygon.blockscout.com"},
+  "gnosis.blockscout.com":       {name:"Gnosis",   sym:"xDAI",  explorer:"gnosis.blockscout.com"},
+};
+let CHAIN = "eth.blockscout.com";
+const API = () => "https://" + CHAIN + "/api/v2";
+const API1 = () => "https://" + CHAIN + "/api";
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// ─────────────────────────────────────────────── utilitas angka
+function big(v){ try { return BigInt(v); } catch(e){ return 0n; } }
+
+function group3(s){
+  return s.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function fmtUnits(raw, dec){
+  // raw string/BigInt + decimals -> angka dengan pemisah ribuan
+  const d = Number(dec ?? 18);
+  let b = big(raw);
+  const neg = b < 0n; if (neg) b = -b;
+  if (d === 0) return (neg ? "-" : "") + group3(b.toString());
+
+  const base = 10n ** BigInt(d);
+  const whole = b / base;
+  const frac = b % base;
+  const ws = group3(whole.toString());
+
+  // jumlah digit desimal menyesuaikan besar angka: angka raksasa tidak perlu 6 desimal
+  const wl = whole.toString().length;
+  const keep = wl >= 7 ? 2 : (wl >= 4 ? 4 : 6);
+  let fs = frac.toString().padStart(d, "0").slice(0, keep).replace(/0+$/, "");
+
+  // angka sangat kecil (mis. token dengan harga mikro): tampilkan 3 digit penting
+  if (whole === 0n && fs === "" && b > 0n){
+    const raw2 = frac.toString().padStart(d, "0");
+    const m = raw2.match(/^(0*)([1-9]\d{0,3})/);
+    if (m) fs = m[1] + m[2];
+  }
+  return (neg ? "-" : "") + ws + (fs ? "," + fs : "");
+}
+
+function fmtCompact(raw, dec){
+  // untuk tabel: 50.162.736.194.264 -> "50,16 T"; 1.234.567 -> "1,23 jt"
+  const d = Number(dec ?? 18);
+  let b = big(raw); const neg = b < 0n; if (neg) b = -b;
+  const base = 10n ** BigInt(d);
+  const whole = Number(b / base);
+  const frac = Number(b % base) / Math.pow(10, d);
+  const v = whole + frac;
+  const units = [[1e12,"T"],[1e9,"M"],[1e6,"jt"],[1e3,"rb"]];
+  for (const [u, s] of units){
+    if (v >= u){
+      const n = v / u;
+      return (neg ? "-" : "") + n.toLocaleString("id-ID", {maximumFractionDigits: n < 10 ? 2 : 1}) + " " + s;
+    }
+  }
+  return (neg ? "-" : "") + v.toLocaleString("id-ID", {maximumFractionDigits: 4});
+}
+
+function shortAddr(a, n){
+  if (!a) return "—";
+  const lead = n ?? 6, tail = n ?? 4;
+  const s = a.toLowerCase();
+  return s.slice(0, 2 + lead) + "…" + s.slice(-tail);
+}
+
+function fmtUsd(n){
+  if (n == null || isNaN(n)) return "";
+  if (n === 0) return "";
+  if (n >= 1e9) return "$" + (n/1e9).toFixed(2) + "B";
+  if (n >= 1e6) return "$" + (n/1e6).toFixed(2) + "M";
+  if (n >= 1e3) return "$" + (n/1e3).toFixed(1) + "k";
+  if (n >= 1)   return "$" + n.toFixed(2);
+  return "$" + n.toPrecision(2);
+}
+
+function timeAgo(iso){
+  const t = new Date(iso).getTime(); if (!t) return "";
+  const s = (Date.now() - t) / 1000;
+  if (s < 60) return "baru saja";
+  if (s < 3600) return Math.floor(s/60) + " menit lalu";
+  if (s < 86400) return Math.floor(s/3600) + " jam lalu";
+  if (s < 2592000) return Math.floor(s/86400) + " hari lalu";
+  return Math.floor(s/2592000) + " bulan lalu";
+}
+
+function dateStr(iso){
+  try { return new Date(iso).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"}); }
+  catch(e){ return ""; }
+}
+
+// ─────────────────────────────────────────────── fetch berlapis
+const cache = new Map();
+
+async function get(path, {force=false, quiet=false, timeout=25000}={}){
+  const url = path.startsWith("http") ? path : API() + path;
+  if (!force && cache.has(url)) return cache.get(url);
+  let lastErr;
+  for (let attempt = 0; attempt < 3; attempt++){
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), timeout);
+    try{
+      const r = await fetch(url, {headers:{"accept":"application/json"}, signal: ac.signal});
+      clearTimeout(timer);
+      if (r.status === 429){
+        await sleep(1500 * (attempt + 1));
+        continue;
+      }
+      if (r.status === 404) throw Object.assign(new Error("Tidak ditemukan (404)"), {fatal:true});
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json();
+      cache.set(url, j);
+      return j;
+    } catch(e){
+      clearTimeout(timer);
+      lastErr = e.name === "AbortError" ? new Error("Waktu habis — endpoint terlalu besar, coba lagi") : e;
+      if (e.fatal) break;
+      await sleep(700 * (attempt + 1));
+    }
+  }
+  if (!quiet) throw lastErr || new Error("gagal mengambil data");
+  return null;
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ─────────────────────────────────────────────── deteksi jenis input
+async function classify(addr){
+  // alamat token = punya metadata token; wallet = tidak
+  const t = await get("/tokens/" + addr, {quiet:true});
+  if (t && t.symbol && t.decimals != null) return {kind:"token", info:t};
+  return {kind:"wallet"};
+}
+
+function isAddr(s){ return /^0x[0-9a-fA-F]{40}$/.test(s); }
+
+// ─────────────────────────────────────────────── label wallet
+const JUNK = /^(null\b|null:|unknown|unnamed|address|no name|note_\d|note$)/i;
+
+function labelOf(a){
+  if (!a) return "";
+  const all = [];
+  if (a.ens_domain_name) all.push(a.ens_domain_name);
+  if (a.name) all.push(a.name);
+  if (a.implementations && a.implementations.length){
+    a.implementations.forEach(i => { if (i && i.name) all.push(i.name); });
+  }
+  (a.public_tags || []).forEach(t => all.push(t.name));
+  (a.watchlist_names || []).forEach(t => all.push(t));
+  ((a.metadata && a.metadata.tags) || []).forEach(t => all.push(t.name));
+
+  const clean = [];
+  for (let t of all){
+    if (!t) continue;
+    t = String(t).replace(/\s+/g, " ").trim();
+    if (JUNK.test(t)) continue;
+    if (clean.includes(t)) continue;
+    clean.push(t);
+  }
+  // nama pendek/ENS lebih berguna daripada tag deskriptif panjang
+  clean.sort((x, y) => x.length - y.length);
+  return clean.slice(0, 1).join("");
+}
+
+const KNOWN = [
+  [/0x0000000000000000000000000000000000000000/i, "alamat nol (mint/burn)"],
+  [/^0x000000000000000000000000000000000000dead$/i, "alamat burn"],
+];
+
+function knownLabel(addr){
+  for (const [re, name] of KNOWN) if (re.test(addr)) return name;
+  return "";
+}
+</script>
+
+<script>
+// ─────────────────────────────────────────────── render utama
+const out = $("#out");
+const toastEl = $("#toast");
+
+function toast(msg){
+  toastEl.textContent = msg; toastEl.classList.add("on");
+  clearTimeout(toast._t); toast._t = setTimeout(() => toastEl.classList.remove("on"), 2200);
+}
+
+function loading(msg){
+  out.innerHTML = '<div class="card"><div class="load"><div class="spin"></div><span>' +
+    esc(msg || "Mengambil data on-chain…") + "</span></div></div>";
+}
+
+function errorBox(msg, extra){
+  out.innerHTML = '<div class="err"><b>Tidak bisa dibaca.</b><br>' + esc(msg) +
+    (extra ? '<br><span class="faint">' + esc(extra) + "</span>" : "") + "</div>";
+}
+
+function addrLink(a, chain){
+  const host = CHAINS[chain || CHAIN].explorer;
+  return '<a href="https://' + host + "/address/" + a + '" target="_blank" rel="noopener" class="mono">' + shortAddr(a) + "</a>";
+}
+
+// ─────────────────────────────────────────────── WALLET
+// Ide: satu transaksi = satu kejadian. Di dalamnya bisa ada ETH keluar + token masuk
+// (artinya BELI) atau sebaliknya (JUAL). Jadi kita baca per transaksi, bukan per baris.
+
+const ZERO = "0x0000000000000000000000000000000000000000";
+function tokenKey(t){ return ((t && t.address_hash) || (t && t.address) || "").toLowerCase(); }
+
+const MAJOR = /^(USDC|USDT|DAI|WETH|WBTC|LINK|UNI|AAVE|PEPE|SHIB|ARB|OP|MATIC|USDC\.e|WETH\.e|CRV|LDO|MKR|SNX|COMP|GRT|SAND|MANA|APE|ENA|ONDO)$/i;
+
+function isSpamToken(tk, amtBig){
+  if (!tk) return true;
+  const sym = (tk.symbol || "").trim();
+  if (!sym) return true;
+  if (MAJOR.test(sym)) return false;
+
+  // Token tanpa harga sama sekali + pemegang sedikit = airdrop sampah.
+  // Ini menangkap pola paling umum: simbol 3-5 huruf, nama aneh, pemegang <2000, tidak ada rate.
+  const noRate = !tk.exchange_rate || Number(tk.exchange_rate) === 0;
+  const holders = Number(tk.holders_count);
+  const fewHolders = !isFinite(holders) || holders < 2000;
+  const weird = /[^\x20-\x7E]/.test(sym) || sym.length > 12 || /^[A-Z0-9]{5,}$/.test(sym);
+  return noRate && (fewHolders || weird);
+}
+
+async function showWallet(addr){
+  loading("Membaca wallet " + shortAddr(addr) + "…");
+  const me = addr.toLowerCase();
+
+  const infoP = get("/addresses/" + addr);
+  const txsP = get("/addresses/" + addr + "/transactions");
+  const ttP = get("/addresses/" + addr + "/token-transfers", {quiet:true});
+
+  // beri tahu kalau lambat, jangan biarkan layar diam
+  const slow = setTimeout(() => {
+    loading("Wallet ini punya banyak transaksi, masih mengambil… (bisa 30-60 detik)");
+  }, 8000);
+
+  let info, txs, tt;
+  try{
+    [info, txs, tt] = await Promise.all([infoP, txsP, ttP]);
+  } finally {
+    clearTimeout(slow);
+  }
+
+  const nativeSym = CHAINS[CHAIN].sym;
+  const rate = Number(info.exchange_rate || 0);
+  const balRaw = big(info.coin_balance || "0");
+  const bal = fmtUnits(balRaw, 18);
+  const balUsd = rate ? Number(balRaw) / 1e18 * rate : 0;
+
+  // ── kelompOKkan per transaksi
+  const byTx = new Map();
+  const ensure = h => {
+    if (!byTx.has(h)) byTx.set(h, {hash: h, ts: null, method: "", native: 0n, inTok: [], outTok: [],
+      counterparty: "", counterpartyInfo: null});
+    return byTx.get(h);
+  };
+
+  for (const tx of (txs.items || [])){
+    const from = ((tx.from && tx.from.hash) || "").toLowerCase();
+    const to = ((tx.to && tx.to.hash) || "").toLowerCase();
+    const e = ensure(tx.hash);
+    e.ts = e.ts || tx.timestamp;
+    e.method = e.method || (tx.method || "");
+    e.status = tx.status;
+    const v = big(tx.value || "0");
+    if (from === me){ e.native -= v; e.counterparty = to; e.counterpartyInfo = tx.to; }
+    else if (to === me){ e.native += v; e.counterparty = from; e.counterpartyInfo = tx.from; }
+
+    for (const tr of (tx.token_transfers || [])){
+      const f = ((tr.from && tr.from.hash) || "").toLowerCase();
+      const t = ((tr.to && tr.to.hash) || "").toLowerCase();
+      const tk = tr.token || {};
+      const amt = big((tr.total && tr.total.value) || tr.value || "0");
+      if (t === me) e.inTok.push({tk, amt});
+      else if (f === me) e.outTok.push({tk, amt});
+    }
+  }
+
+  // lengkapi dari endpoint token-transfers (kadang tx native tidak memuat detailnya)
+  for (const tr of ((tt && tt.items) || [])){
+    const h = tr.transaction_hash || "";
+    const f = ((tr.from && tr.from.hash) || "").toLowerCase();
+    const t = ((tr.to && tr.to.hash) || "").toLowerCase();
+    if (f !== me && t !== me) continue;
+    const e = ensure(h);
+    e.ts = e.ts || tr.timestamp;
+    const tk = tr.token || {};
+    const amt = big((tr.total && tr.total.value) || "0");
+    const list = t === me ? e.inTok : e.outTok;
+    if (!list.some(x => tokenKey(x.tk) === tokenKey(tk) && x.amt === amt)) list.push({tk, amt});
+    if (!e.counterparty) { e.counterparty = t === me ? f : t; }
+  }
+
+  const evs = [...byTx.values()].filter(e => e.ts).sort((a,b) => new Date(b.ts) - new Date(a.ts));
+
+  // ── klasifikasi tindakan
+  for (const e of evs){
+    const hasIn = e.inTok.length > 0, hasOut = e.outTok.length > 0;
+    if (e.native < 0n && hasIn && !hasOut)      e.kind = "BELI";
+    else if (e.native > 0n && hasOut && !hasIn) e.kind = "JUAL";
+    else if (hasIn && hasOut)                    e.kind = "TUKAR";
+    else if (e.native < 0n)                      e.kind = "KIRIM";
+    else if (e.native > 0n)                      e.kind = "TERIMA";
+    else if (hasIn && e.counterparty === ZERO)    e.kind = "AIRDROP";
+    else if (hasIn)                              e.kind = "TERIMA TOKEN";
+    else if (hasOut)                             e.kind = "KIRIM TOKEN";
+    else                                          e.kind = "KONTRAK";
+  }
+
+  // ── ringkasan beli/jual
+  const buys = evs.filter(e => e.kind === "BELI").length;
+  const sells = evs.filter(e => e.kind === "JUAL").length;
+  const swaps = evs.filter(e => e.kind === "TUKAR").length;
+
+  // ── token yang pernah dibeli / dijual (agregat)
+  const tokenAgg = new Map();
+  for (const e of evs){
+    for (const x of e.inTok){
+      const k = tokenKey(x.tk) || (x.tk.symbol || "?");
+      const a = tokenAgg.get(k) || {sym: x.tk.symbol || "?", name: x.tk.name, got: 0n, sent: 0n, dec: x.tk.decimals ?? 18, spam: true};
+      a.got += x.amt; a.dec = x.tk.decimals ?? 18;
+      a.spam = a.spam && isSpamToken(x.tk, x.amt);
+      tokenAgg.set(k, a);
+    }
+    for (const x of e.outTok){
+      const k = tokenKey(x.tk) || (x.tk.symbol || "?");
+      const a = tokenAgg.get(k) || {sym: x.tk.symbol || "?", name: x.tk.name, got: 0n, sent: 0n, dec: x.tk.decimals ?? 18, spam: true};
+      a.sent += x.amt; a.dec = x.tk.decimals ?? 18;
+      tokenAgg.set(k, a);
+    }
+  }
+  const aggList = [...tokenAgg.values()].filter(a => !a.spam);
+
+  let html = '<div class="card"><h2>Wallet</h2>';
+  html += '<div class="row"><span class="k">Alamat</span><span class="v">' + addr + "</span></div>";
+  const lab = labelOf(info);
+  if (lab) html += '<div class="row"><span class="k">Label publik</span><span class="v">' + esc(lab) + "</span></div>";
+  html += '<div class="row"><span class="k">Jenis</span><span class="v">' +
+    (info.is_contract ? "kontrak pintar" : "wallet biasa (EOA)") + "</span></div>";
+  if (info.is_scam) html += '<div class="row"><span class="k">Peringatan</span><span class="v" style="color:#ff6b6b">ditandai scam</span></div>';
+  html += "</div>";
+
+  html += '<div class="card"><h2>Saldo & kebiasaan</h2><div class="stat">';
+  html += '<div><div class="n">' + bal + " " + nativeSym + '</div><div class="l">saldo sekarang</div></div>';
+  html += '<div><div class="n">' + (balUsd ? fmtUsd(balUsd) : "—") + '</div><div class="l">perkiraan nilai</div></div>';
+  html += '<div><div class="n">' + buys + '</div><div class="l">kali beli</div></div>';
+  html += '<div><div class="n">' + sells + '</div><div class="l">kali jual</div></div>';
+  html += "</div>";
+  if (swaps) html += '<div class="hint" style="margin-top:10px">' + swaps + " transaksi berupa tukar token ke token (tidak melibatkan " + nativeSym + ").</div>";
+  html += "</div>";
+
+  if (aggList.length){
+    html += '<div class="card"><h2>Token yang paling sering keluar-masuk</h2><table>' +
+      '<thead><tr><th>Token</th><th class="num">Masuk</th><th class="num">Keluar</th></tr></thead><tbody>';
+    aggList.sort((a,b) => (b.got + b.sent > a.got + a.sent ? 1 : -1)).slice(0, 12).forEach(a => {
+      html += "<tr><td>" + esc(a.sym) + (a.name ? ' <span class="faint">' + esc(String(a.name).slice(0,18)) + "</span>" : "") +
+        '</td><td class="num" style="color:var(--green)" title="' + esc(fmtUnits(a.got, a.dec)) + '">' + (a.got ? fmtCompact(a.got, a.dec) : "—") +
+        '</td><td class="num" style="color:var(--red)" title="' + esc(fmtUnits(a.sent, a.dec)) + '">' + (a.sent ? fmtCompact(a.sent, a.dec) : "—") + "</td></tr>";
+    });
+    html += "</tbody></table>";
+    html += '<div class="hint">Token sampah (airdrop tanpa harga, pemegang sedikit) tidak dihitung di sini supaya tidak menutupi yang penting.</div>';
+    html += "</div>";
+  }
+
+  // ── aktivitas per transaksi
+  html += '<div class="card"><h2>Beli apa, jual apa</h2>';
+  if (!evs.length){
+    html += '<div class="dim" style="font-size:13px">Belum ada transaksi yang terbaca untuk wallet ini.</div>';
+  } else {
+    let spamHidden = 0;
+    for (const e of evs.slice(0, 22)) html += rowTx(e, nativeSym, (n) => { spamHidden += n; });
+    if (spamHidden) html += '<div class="hint" style="margin-top:10px">' + spamHidden +
+      " transfer token sampah disembunyikan (airdrop tanpa harga).</div>";
+  }
+  html += '<div class="hint">Satu baris = satu transaksi. ETH keluar + token masuk = <b style="color:var(--green)">beli</b>. ETH masuk + token keluar = <b style="color:var(--red)">jual</b>.</div>';
+  html += "</div>";
+
+  html += '<div class="card"><h2>Dana pindah ke mana</h2>';
+  html += '<p class="sub" style="margin:0 0 12px">Ikuti transfer keluar langkah demi langkah sampai tidak ada tujuan berikutnya yang tercatat.</p>';
+  html += '<button class="ghost" id="traceBtn">Telusuri dana sampai berhenti</button>';
+  html += '<div id="traceOut"></div></div>';
+
+  out.innerHTML = html;
+  $("#traceBtn").addEventListener("click", () => trace(addr));
+}
+
+function rowTx(e, nativeSym, onSpam){
+  const badge = {BELI:"in", JUAL:"out", TUKAR:"swap", KIRIM:"out", TERIMA:"in", AIRDROP:"swap",
+                 "TERIMA TOKEN":"in", "KIRIM TOKEN":"out", KONTRAK:"out"}[e.kind] || "out";
+  const cp = e.counterparty || "";
+  const cpLab = labelOf(e.counterpartyInfo) || knownLabel(cp);
+
+  // isi nilai
+  const parts = [];
+  if (e.native !== 0n){
+    const neg = e.native < 0n;
+    const v = neg ? -e.native : e.native;
+    parts.push('<span class="amt" style="color:' + (neg ? "var(--red)" : "var(--green)") + '">' +
+      (neg ? "−" : "+") + fmtUnits(v, 18) + " " + nativeSym + "</span>");
+  }
+
+  let spam = 0;
+  const showTokens = (list, sign, color) => {
+    for (const x of list){
+      if (isSpamToken(x.tk, x.amt)){ spam++; continue; }
+      if (parts.length > 4) continue;
+      parts.push('<span class="amt" style="color:' + color + '">' + sign +
+        fmtUnits(x.amt, x.tk.decimals ?? 18) + " " + esc(x.tk.symbol || "?") + "</span>");
+    }
+  };
+  showTokens(e.inTok, "+", "var(--green)");
+  showTokens(e.outTok, "−", "var(--red)");
+  if (onSpam) onSpam(spam);
+
+  const body = parts.length ? parts.join(" ") :
+    '<span class="dim">panggil kontrak <span class="mono">' + esc(e.method || "—") + "</span></span>";
+
+  return '<div class="tx">' +
+    '<span class="badge ' + badge + '">' + esc(e.kind) + "</span>" +
+    '<div class="what">' + body +
+      (cp ? '<div class="meta">' + (e.kind === "BELI" || e.kind === "TERIMA" || e.kind === "TERIMA TOKEN" ? "dari " : "ke ") +
+        addrLink(cp, CHAIN) + (cpLab ? ' <span class="pill">' + esc(cpLab) + "</span>" : "") + "</div>" : "") +
+      '<div class="meta">' + esc(e.hash) + (e.method ? " · " + esc(e.method) : "") + "</div></div>" +
+    '<div class="usd">' + dateStr(e.ts) + '<div class="faint" style="font-size:10.5px">' + timeAgo(e.ts) + "</div></div>" +
+    "</div>";
+}
+
+// ─────────────────────────────────────────────── PENELUSURAN DANA
+// Strategi: BFS ke depan. Dari satu alamat, ambil transfer keluar (native + token),
+// catat tujuan, lanjut ke tujuan itu. Berhenti kalau: tidak ada keluar, kena label
+// bursa/kontrak besar, sudah dikunjungi, atau kena batas kedalaman/jumlah.
+
+const MAX_DEPTH = 3;
+const MAX_NODES = 14;
+
+const TRACE_PAGES = 2;
+
+// Blockscout memakai next_page_params; tanpa paginasi kita cuma melihat 50 tx terakhir,
+// dan wallet yang jarang transaksi akan tampak "berhenti" padahal bukan.
+async function pageAll(base, pages){
+  const out = [];
+  let qs = "";
+  for (let i = 0; i < pages; i++){
+    const j = await get(base + (qs ? "?" + qs : ""), {quiet:true});
+    if (!j || !j.items || !j.items.length) break;
+    out.push(...j.items);
+    const p = j.next_page_params;
+    if (!p) break;
+    qs = new URLSearchParams(p).toString();
+  }
+  return out;
+}
+
+async function outgoing(addr){
+  const me = addr.toLowerCase();
+  const res = {native: [], token: []};
+
+  const [txItems, ttItems] = await Promise.all([
+    pageAll("/addresses/" + addr + "/transactions", TRACE_PAGES),
+    pageAll("/addresses/" + addr + "/token-transfers", TRACE_PAGES),
+  ]);
+
+  for (const tx of txItems){
+    const from = (tx.from && tx.from.hash || "").toLowerCase();
+    if (from !== me) continue;
+    const v = big(tx.value || "0");
+    const to = (tx.to && tx.to.hash || "");
+    if (!to) continue;
+    res.native.push({to, value: v, ts: tx.timestamp, hash: tx.hash, sym: CHAINS[CHAIN].sym, dec: 18});
+  }
+
+  for (const tr of ttItems){
+    const from = (tr.from && tr.from.hash || "").toLowerCase();
+    if (from !== me) continue;
+    const to = (tr.to && tr.to.hash || "");
+    if (!to) continue;
+    const tk = tr.token || {};
+    res.token.push({to, value: big(tr.total && tr.total.value || "0"), ts: tr.timestamp,
+      hash: tr.transaction_hash, sym: tk.symbol, dec: tk.decimals ?? 18,
+      usd: tk.exchange_rate});
+  }
+
+  const isZero = a => /^0x0{40}$/i.test(a);
+  res.nativeAll = res.native.slice();
+  res.tokenAll  = res.token.slice();
+  res.native = res.native.filter(x => x.value > 0n && !isZero(x.to));
+  res.token  = res.token.filter(x => x.value > 0n && !isZero(x.to));
+  return res;
+}
+
+async function isExchange(addr){
+  const a = await get("/addresses/" + addr, {quiet:true});
+  const lab = a ? labelOf(a) : "";
+  if (!lab) return {label: "", contract: !!(a && a.is_contract)};
+  const ex = /binance|coinbase|kraken|okx|bybit|kucoin|gate|mexc|htx|huobi|bitfinex|upbit|bithumb|exchange|router|bridge|uniswap|1inch|vault|staking/i;
+  return {label: lab, contract: !!(a && a.is_contract), exchange: ex.test(lab)};
+}
+
+async function trace(start){
+  const box = $("#traceOut");
+  box.innerHTML = '<div class="load"><div class="spin"></div><span>Menelusuri transfer keluar…</span></div>';
+
+  const seen = new Set([start.toLowerCase()]);
+  const rows = [];
+  let nodes = 1;
+
+  const progress = (msg) => { if (box) box.innerHTML = '<div class="load"><div class="spin"></div><span>' + esc(msg) + "</span></div>"; };
+
+  async function walk(addr, depth){
+    if (depth > MAX_DEPTH || nodes >= MAX_NODES) return;
+    progress("Menelusuri langkah " + (depth + 1) + " dari " + MAX_DEPTH + "… (" + nodes + "/" + MAX_NODES + " alamat)");
+    const o = await outgoing(addr);
+    const all = [...o.native, ...o.token];
+
+    if (!all.length){
+      const anyOut = (o.nativeAll || []).length + (o.tokenAll || []).length;
+      rows.push({depth, from: addr, kind: "end",
+        stop: anyOut
+          ? "hanya ada panggilan kontrak tanpa nilai — tidak ada dana yang pindah"
+          : "tidak ada transfer keluar dalam " + (TRACE_PAGES * 50) + " transaksi terakhir — dana berhenti di sini"});
+      return;
+    }
+
+    // gabungkan tujuan yang sama (alamat huruf kecil + simbol token)
+    const byTo = new Map();
+    for (const t of all){
+      const k = t.to.toLowerCase() + "|" + (t.sym || "");
+      const prev = byTo.get(k);
+      if (prev){
+        prev.value += t.value;
+        if (new Date(t.ts) < new Date(prev.firstTs)) prev.firstTs = t.ts;
+      } else {
+        byTo.set(k, {...t, firstTs: t.ts});
+      }
+    }
+    // Dust dibandingkan PER token, bukan antar token: 0,000015 ETH dan 91.449 PEPE
+    // tidak bisa dibandingkan langsung, tapi 0,0001 USDT vs 500 USDT bisa.
+    const bySym = new Map();
+    for (const d of byTo.values()){
+      const s = d.sym || "?";
+      if (!bySym.has(s)) bySym.set(s, []);
+      bySym.get(s).push(d);
+    }
+    let dests = [];
+    for (const [sym, list] of bySym){
+      list.sort((a,b) => (b.value > a.value ? 1 : b.value < a.value ? -1 : 0));
+      const top = list[0].value;
+      const keep = (top > 0n && list.length > 1)
+        ? list.filter((d, i) => i === 0 || d.value * 100n >= top)
+        : list;
+      dests.push(...keep.slice(0, 2));
+    }
+    dests.sort((a,b) => (b.value > a.value ? 1 : b.value < a.value ? -1 : 0));
+    dests = dests.slice(0, 5);
+
+    for (const d of dests){
+      if (nodes >= MAX_NODES) break;
+      const meta = await isExchange(d.to);
+      const row = {depth: depth + 1, from: addr, to: d.to, sym: d.sym,
+        amt: fmtUnits(d.value, d.dec), label: meta.label, hash: d.hash, ts: d.firstTs};
+
+      if (seen.has(d.to.toLowerCase())){
+        row.stop = "alamat ini sudah ditelusuri di jalur lain — tidak diulang";
+        rows.push(row); continue;
+      }
+      if (meta.exchange){
+        row.stop = "masuk ke bursa \"" + meta.label + "\" — setelah ini tidak terlihat on-chain";
+        rows.push(row); continue;
+      }
+      if (meta.contract && !meta.exchange){
+        row.stop = "masuk kontrak" + (meta.label ? " \"" + meta.label + "\"" : "") + " — dana terkunci di dalam kontrak";
+        rows.push(row); continue;
+      }
+
+      rows.push(row);
+      seen.add(d.to.toLowerCase());
+      nodes++;
+      await walk(d.to, depth + 1);
+      await sleep(150);
+    }
+  }
+
+  try{ await walk(start, 0); }
+  catch(e){
+    box.innerHTML = '<div class="err">Penelusuran gagal di tengah jalan: ' + esc(e.message) +
+      "<br>Endpoint publik membatasi permintaan beruntun. Tunggu sebentar lalu coba lagi.</div>";
+    return;
+  }
+
+  if (!rows.length){
+    box.innerHTML = '<div class="note">Tidak ada transfer keluar yang bisa diikuti dari wallet ini. ' +
+      "Bisa berarti dana masih disimpan, atau wallet ini hanya menerima.</div>";
+    return;
+  }
+
+  const stops = rows.filter(r => r.stop).length;
+  let html = '<div style="margin-top:16px">';
+  html += '<div class="hint" style="margin-bottom:12px">' + rows.length + " langkah terbaca · " +
+    stops + " titik berhenti · kedalaman maksimal " + MAX_DEPTH + " · maksimal " + MAX_NODES + " alamat</div>";
+
+  let lastDepth = 0;
+  for (const r of rows){
+    if (r.kind === "end"){
+      html += '<div class="hop d' + Math.min(r.depth,3) + '">' +
+        '<span class="mono">' + shortAddr(r.from) + "</span>" +
+        '<div class="stop">↳ berhenti: ' + esc(r.stop) + "</div></div>";
+      continue;
+    }
+    const ind = "margin-left:" + Math.min(r.depth - 1, 3) * 18 + "px";
+    html += '<div class="hop d' + Math.min(r.depth,3) + '" style="' + ind + '">' +
+      '<div><span class="mono">' + shortAddr(r.from) + '</span><span class="arrow">→</span>' +
+      '<span class="mono">' + shortAddr(r.to) + "</span> " +
+      '<span class="dim">' + esc(r.amt) + " " + esc(r.sym || "") + "</span>" +
+      (r.label ? '<span class="pill">' + esc(r.label) + "</span>" : "") + "</div>" +
+      (r.ts ? '<div class="faint" style="font-size:10.5px;font-family:var(--mono)">' + dateStr(r.ts) + "</div>" : "") +
+      (r.stop ? '<div class="stop">↳ berhenti: ' + esc(r.stop) + "</div>" : "") +
+      "</div>";
+  }
+  html += "</div>";
+  html += '<div class="note" style="margin-top:14px">Ini bukan bukti uang itu milik siapa.' +
+    " Yang terbaca hanya perpindahan on-chain. Kalau dana masuk bursa berlabel, sisa perjalanannya ada di buku internal bursa dan tidak bisa dilihat dari sini.</div>";
+  box.innerHTML = html;
+}
+</script>
+
+<script>
+// ─────────────────────────────────────────────── TOKEN
+async function showToken(addr){
+  loading("Membaca token " + shortAddr(addr) + "…");
+
+  const [info, addrInfo, holders, firstTx, counters, early] = await Promise.all([
+    get("/tokens/" + addr),
+    get("/addresses/" + addr, {quiet:true}),
+    get("/tokens/" + addr + "/holders", {quiet:true}),
+    get(API1() + "?module=account&action=tokentx&contractaddress=" + addr + "&page=1&offset=12&sort=asc", {quiet:true}),
+    get("/tokens/" + addr + "/counters", {quiet:true}),
+    get("/tokens/" + addr + "/transfers", {quiet:true}),
+  ]);
+
+  const dec = Number(info.decimals ?? 18);
+  const supply = fmtUnits(info.total_supply || "0", dec);
+  const rate = Number(info.exchange_rate || 0);
+  const mcap = Number(info.circulating_market_cap || 0);
+  const holdersCount = Number((counters && counters.token_holders_count) || info.holders_count || 0);
+
+  let html = '<div class="card"><h2>Token</h2>';
+  html += '<div class="row"><span class="k">Nama</span><span class="v">' + esc(info.name || "—") +
+    " (" + esc(info.symbol || "?") + ")</span></div>";
+  html += '<div class="row"><span class="k">Kontrak</span><span class="v">' + addr + "</span></div>";
+  html += '<div class="row"><span class="k">Desimal</span><span class="v">' + dec + "</span></div>";
+  html += '<div class="row"><span class="k">Total supply</span><span class="v">' + supply + " " + esc(info.symbol || "") + "</span></div>";
+  html += '<div class="row"><span class="k">Pemegang</span><span class="v">' + holdersCount.toLocaleString("id-ID") + "</span></div>";
+  if (rate) html += '<div class="row"><span class="k">Harga</span><span class="v">$' +
+    (rate < 0.01 ? rate.toPrecision(4) : rate.toFixed(4)) + "</span></div>";
+  if (mcap) html += '<div class="row"><span class="k">Market cap</span><span class="v">' + fmtUsd(mcap) + "</span></div>";
+  html += "</div>";
+
+  // ── siapa yang bikin
+  const creator = addrInfo && addrInfo.creator_address_hash;
+  const createTx = addrInfo && addrInfo.creation_transaction_hash;
+  html += '<div class="card"><h2>Siapa yang membuat kontrak</h2>';
+  if (creator){
+    html += '<div class="row"><span class="k">Pembuat</span><span class="v">' + creator + "</span></div>";
+    if (createTx) html += '<div class="row"><span class="k">Transaksi pembuatan</span><span class="v">' +
+      '<a href="https://' + CHAINS[CHAIN].explorer + "/tx/" + createTx + '" target="_blank" rel="noopener">' + shortAddr(createTx, 10) + "</a></span></div>";
+    html += '<div class="hint">Alamat ini yang mengirim transaksi deploy kontrak. Bisa berupa wallet pribadi, bisa juga factory/launchpad — kalau deployer-nya kontrak, itu berarti token dicetak lewat platform.</div>';
+  } else {
+    html += '<div class="dim" style="font-size:13px">Pembuat kontrak tidak tercatat di jaringan ini.</div>';
+  }
+  html += "</div>";
+
+  // ── pembeli / penerima pertama
+  html += '<div class="card"><h2>Siapa yang menerima pertama</h2>';
+  const rows0 = (firstTx && firstTx.result) || [];
+  if (!rows0.length){
+    html += '<div class="dim" style="font-size:13px">Tidak ada data transfer awal.</div>';
+  } else {
+    html += '<div class="hint" style="margin-bottom:10px">Urut dari transaksi paling awal (ascending), jadi ini urutan kejadian yang sebenarnya.</div>';
+    let n = 0;
+    for (const t of rows0){
+      if (/^0x0{40}$/i.test(t.from)) continue;
+      n++;
+      const amt = fmtUnits(t.value, dec);
+      const fromZero = /^0x0{40}$/i.test(t.from);
+      const isPool = /addLiquidity|router|swap/i.test(t.functionName || "");
+      if (fromZero) continue;   // mint supply dari alamat nol, bukan pembeli
+      html += '<div class="tx">' +
+        '<span class="badge in">#' + n + "</span>" +
+        '<div class="what"><span class="amt">' + amt + " " + esc(info.symbol || "") + "</span> → " +
+          addrLink(t.to, CHAIN) +
+          (isPool ? '<span class="pill">kolam likuiditas / router</span>' : "") +
+          '<div class="meta">dari ' + shortAddr(t.from) + " · blok " + esc(t.blockNumber) + "</div></div>" +
+        '<div class="usd">' + dateStr(new Date(Number(t.timeStamp) * 1000).toISOString()) + "</div></div>";
+    }
+    html += '<div class="hint">Penerima pertama yang bukan kolam likuiditas biasanya adalah pembeli pertama atau wallet tim. Kalau penerima #1 adalah router/pool, artinya token langsung dibuka untuk jual-beli, bukan dibagikan.</div>';
+  }
+  html += "</div>";
+
+  // ── siapa yang paling banyak menyerap token (sampel dari feed transfer)
+  const eItems = (early && early.items) || [];
+  if (eItems.length){
+    const recv = new Map();
+    for (const x of eItems){
+      const to = x.to || {};
+      const key = (to.hash || "").toLowerCase();
+      if (!key || key === ZERO) continue;
+      const a = recv.get(key) || {addr: to, sum: 0n, n: 0};
+      a.sum += big(x.total && x.total.value || 0);
+      a.n++;
+      recv.set(key, a);
+    }
+    const top = [...recv.values()].sort((a,b) => (b.sum > a.sum ? 1 : b.sum < a.sum ? -1 : 0)).slice(0, 8);
+    if (top.length){
+      html += '<div class="card"><h2>Siapa yang paling banyak menyerap</h2>';
+      html += '<div class="hint" style="margin-bottom:10px">Dihitung dari ' + eItems.length +
+        ' transfer terakhir yang terbaca, bukan dari awal token. Anggap sebagai potret aktivitas sekarang, bukan sejarah penuh.</div>';
+      html += '<table><thead><tr><th>Alamat</th><th class="num">Diterima</th><th class="num">Transaksi</th></tr></thead><tbody>';
+      for (const t of top){
+        const lab = labelOf(t.addr);
+        html += "<tr><td>" + addrLink(t.addr.hash, CHAIN) +
+          (lab ? '<span class="pill">' + esc(lab) + "</span>" : "") +
+          (t.addr.is_contract ? '<span class="pill">kontrak</span>' : "") +
+          '</td><td class="num" title="' + esc(fmtUnits(t.sum, dec)) + '">' + fmtCompact(t.sum, dec) + '</td><td class="num">' + t.n + "</td></tr>";
+      }
+      html += "</tbody></table></div>";
+    }
+  }
+
+  // ── pemegang terbesar
+  html += '<div class="card"><h2>Pemegang terbesar sekarang</h2>';
+  const hs = (holders && holders.items) || [];
+  if (!hs.length){
+    html += '<div class="dim" style="font-size:13px">Data pemegang tidak tersedia untuk token ini.</div>';
+  } else {
+    const total = big(info.total_supply || "0");
+    html += '<table><thead><tr><th>#</th><th>Alamat</th><th class="num">Jumlah</th><th class="num">%</th></tr></thead><tbody>';
+    hs.slice(0, 20).forEach((h, i) => {
+      const a = h.address || {};
+      const v = big(h.value || "0");
+      const pct = total > 0n ? Number(v * 1000000n / total) / 10000 : 0;
+      const lab = labelOf(a) || knownLabel(a.hash);
+      const isC = a.is_contract;
+      html += '<tr><td class="rk">' + (i+1) + "</td><td>" +
+        '<a href="https://' + CHAINS[CHAIN].explorer + "/address/" + a.hash + '" target="_blank" rel="noopener">' + shortAddr(a.hash, 6) + "</a>" +
+        (lab ? '<span class="pill">' + esc(lab) + "</span>" : "") +
+        (isC && !lab ? '<span class="pill">kontrak</span>' : "") +
+        '</td><td class="num" title="' + esc(fmtUnits(v, dec)) + '">' + fmtCompact(v, dec) +
+        '</td><td class="num">' + pct.toFixed(2) + "%</td></tr>";
+    });
+    html += "</tbody></table>";
+    html += '<div class="hint">Alamat berlabel bursa atau kontrak sering muncul sebagai pemegang terbesar tanpa benar-benar "memegang" token milik sendiri — token itu milik pengguna bursa. Kalau satu wallet tanpa label memegang porsi besar, itu perlu dilihat lebih dekat.</div>';
+  }
+  html += "</div>";
+
+  out.innerHTML = html;
+}
+</script>
+
+<script>
+// ─────────────────────────────────────────────── alur utama
+async function run(){
+  const raw = $("#q").value.trim();
+  cache.clear();
+  if (!raw){ return; }
+
+  const addr = raw.match(/0x[0-9a-fA-F]{40}/);
+  if (!addr){
+    errorBox("Alamat tidak dikenali.", "Yang dicari pola 0x diikuti 40 karakter heksadesimal.");
+    return;
+  }
+  const a = addr[0];
+
+  $("#go").disabled = true;
+  $("#usage").textContent = "membaca…";
+  try{
+    const c = await classify(a);
+    if (c.kind === "token"){
+      $("#usage").textContent = "alamat token terdeteksi";
+      await showToken(a);
+    } else {
+      $("#usage").textContent = "alamat wallet terdeteksi";
+      await showWallet(a);
+    }
+  } catch(e){
+    errorBox(e.message || String(e), "Coba lagi sebentar lagi. Endpoint publik membatasi permintaan beruntun.");
+  } finally {
+    $("#go").disabled = false;
+  }
+}
+
+// pemilih jaringan
+(function buildChains(){
+  const box = $("#chains");
+  box.innerHTML = Object.entries(CHAINS).map(([host, c]) =>
+    '<button data-host="' + host + '"' + (host === CHAIN ? ' class="on"' : "") + ">" + esc(c.name) + "</button>"
+  ).join("");
+  box.addEventListener("click", ev => {
+    const b = ev.target.closest("button[data-host]");
+    if (!b) return;
+    CHAIN = b.dataset.host;
+    [...box.children].forEach(x => x.classList.toggle("on", x === b));
+    $("#netname").textContent = CHAINS[CHAIN].name;
+    cache.clear();
+  });
+})();
+
+$("#go").addEventListener("click", run);
+$("#q").addEventListener("keydown", e => { if (e.key === "Enter") run(); });
+window.addEventListener("load", () => $("#q").focus());
+</script>
+
+</body>
+</html>
